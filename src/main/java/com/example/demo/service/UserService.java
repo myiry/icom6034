@@ -29,4 +29,9 @@ public class UserService {
     public User findByEmail(String email) {
         return userRepository.findByEmail(email).orElse(null);
     }
+
+    // 用于更新用户资料（昵称、头像）
+public void updateUser(User user) {
+    userRepository.save(user);
+}
 }

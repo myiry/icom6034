@@ -1,0 +1,21 @@
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
+    <div class="container">
+        <a class="navbar-brand" href="/notes">Travel Demo</a>
+        <div class="collapse navbar-collapse">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item">
+                    <a class="nav-link" href="/notes">Notes</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/notes/create">New Trip</a>
+                </li>
+            </ul>
+
+            <!-- 右侧：用户名 + Logout 按钮 -->
+            <div class="navbar-text me-3" th:text="${#authentication.name}"></div>
+            <form th:action="@{/logout}" method="post">
+                <button class="btn btn-outline-light btn-sm" type="submit">Logout</button>
+            </form>
+        </div>
+    </div>
+</nav>

@@ -2,12 +2,12 @@ package com.example.demo.controller;
 
 import com.example.demo.model.TravelNote;
 import com.example.demo.model.User;
+import com.example.demo.service.CommentService;
 import com.example.demo.service.TravelNoteService;
 import com.example.demo.service.UserService;
-import com.example.demo.service.WeatherService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -31,14 +31,16 @@ public class TravelNoteController {
     private UserService userService;
 
     @Autowired
-    private WeatherService weatherService;
+    private CommentService commentService;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private static final String UPLOAD_DIR = "uploads/";
 
     @GetMapping
     public String listNotes(Model model, Principal principal) {
-        User user = userService.findByUsername(principal.getName());
-        model.addAttribute("notes", travelNoteService.getNotesByUser(user));
+        model.addAttribute("notes", travelNoteService.getAllNotes());
         return "notes";
     }
 
@@ -50,7 +52,7 @@ public class TravelNoteController {
 
     @PostMapping
     public String createNote(@Valid @ModelAttribute("note") TravelNote note, BindingResult result,
-                           @RequestParam("image") MultipartFile file, Principal principal) {
+                             @RequestParam("image") MultipartFile file, Principal principal) {
         if (result.hasErrors()) {
             return "note-form";
         }
@@ -69,7 +71,7 @@ public class TravelNoteController {
                 Files.copy(file.getInputStream(), filePath);
                 note.setImagePath(fileName);
             } catch (IOException e) {
-                // Handle error
+                e.printStackTrace();
             }
         }
 
@@ -77,26 +79,37 @@ public class TravelNoteController {
         return "redirect:/notes";
     }
 
+    @GetMapping("/{id}")
+    public String getNoteDetail(@PathVariable Long id, Model model) {
+        TravelNote note = travelNoteService.getNoteById(id);
+        model.addAttribute("note", note);
+        model.addAttribute("comments", commentService.getCommentsByNoteId(id));
+        return "note-detail";
+    }
+
     @GetMapping("/edit/{id}")
     public String showEditForm(@PathVariable Long id, Model model, Principal principal) {
         TravelNote note = travelNoteService.getNoteById(id);
         User user = userService.findByUsername(principal.getName());
+
         if (note == null || !note.getUser().getId().equals(user.getId())) {
             return "redirect:/notes";
         }
+
         model.addAttribute("note", note);
         return "note-form";
     }
 
     @PostMapping("/edit/{id}")
     public String updateNote(@PathVariable Long id, @Valid @ModelAttribute("note") TravelNote note,
-                           BindingResult result, @RequestParam("image") MultipartFile file, Principal principal) {
+                             BindingResult result, @RequestParam("image") MultipartFile file, Principal principal) {
         if (result.hasErrors()) {
             return "note-form";
         }
 
         TravelNote existingNote = travelNoteService.getNoteById(id);
         User user = userService.findByUsername(principal.getName());
+
         if (existingNote == null || !existingNote.getUser().getId().equals(user.getId())) {
             return "redirect:/notes";
         }
@@ -105,18 +118,14 @@ public class TravelNoteController {
         existingNote.setContent(note.getContent());
 
         if (!file.isEmpty()) {
-            // Handle file upload similar to create
             try {
                 Path uploadPath = Paths.get(UPLOAD_DIR);
-                if (!Files.exists(uploadPath)) {
-                    Files.createDirectories(uploadPath);
-                }
                 String fileName = System.currentTimeMillis() + "_" + file.getOriginalFilename();
                 Path filePath = uploadPath.resolve(fileName);
                 Files.copy(file.getInputStream(), filePath);
                 existingNote.setImagePath(fileName);
             } catch (IOException e) {
-                // Handle error
+                e.printStackTrace();
             }
         }
 
@@ -128,15 +137,50 @@ public class TravelNoteController {
     public String deleteNote(@PathVariable Long id, Principal principal) {
         TravelNote note = travelNoteService.getNoteById(id);
         User user = userService.findByUsername(principal.getName());
+
         if (note != null && note.getUser().getId().equals(user.getId())) {
             travelNoteService.deleteNote(id);
         }
+
         return "redirect:/notes";
     }
 
-    @GetMapping("/weather/{city}")
-    @ResponseBody
-    public String getWeather(@PathVariable String city) {
-        return weatherService.getWeather(city);
+    @GetMapping("/profile")
+    public String showProfile(Model model, Principal principal) {
+        User user = userService.findByUsername(principal.getName());
+        model.addAttribute("user", user);
+        return "profile";
+    }
+
+    @PostMapping("/profile")
+    public String saveProfile(
+            @ModelAttribute User user,
+            @RequestParam(value = "avatar", required = false) MultipartFile file,
+            @RequestParam(value = "newPassword", required = false) String newPassword,
+            Principal principal) {
+
+        User currentUser = userService.findByUsername(principal.getName());
+        currentUser.setNickname(user.getNickname());
+
+        if (newPassword != null && !newPassword.isBlank()) {
+            currentUser.setPassword(passwordEncoder.encode(newPassword));
+        }
+
+        if (file != null && !file.isEmpty()) {
+            try {
+                Path uploadPath = Paths.get(UPLOAD_DIR);
+                if (!Files.exists(uploadPath)) {
+                    Files.createDirectories(uploadPath);
+                }
+                String fileName = "avatar_" + System.currentTimeMillis() + "_" + file.getOriginalFilename();
+                Files.copy(file.getInputStream(), uploadPath.resolve(fileName));
+                currentUser.setAvatarPath(fileName);
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        }
+
+        userService.updateUser(currentUser);
+        return "redirect:/notes/profile?success=true";
     }
 }

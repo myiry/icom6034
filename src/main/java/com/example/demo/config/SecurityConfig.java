@@ -20,19 +20,13 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    // 强制从数据库查用户（你之前的没生效！）
     @Bean
     public UserDetailsService userDetailsService(UserService userService) {
         return username -> {
             var user = userService.findByUsername(username);
             if (user == null) {
-                System.out.println("ERROR: 用户不存在 -> " + username);
                 throw new UsernameNotFoundException("用户不存在");
             }
-            // 调试日志
-            System.out.println("SUCCESS: 查到用户 -> " + username);
-            System.out.println("密码(加密): " + user.getPassword());
-
             return org.springframework.security.core.userdetails.User
                     .withUsername(user.getUsername())
                     .password(user.getPassword())
@@ -54,12 +48,13 @@ public class SecurityConfig {
                 .failureUrl("/login?error=true")
                 .permitAll()
             )
+            // ✅ 彻底修复 LOGOUT
             .logout(logout -> logout
                 .logoutSuccessUrl("/login?logout")
+                .invalidateHttpSession(true)
+                .clearAuthentication(true)
                 .permitAll()
-            )
-            .csrf(c -> c.ignoringRequestMatchers("/h2-console/**"))
-            .headers(headers -> headers.frameOptions().sameOrigin());
+            );
 
         return http.build();
     }

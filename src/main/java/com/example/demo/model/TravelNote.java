@@ -13,17 +13,17 @@ public class TravelNote {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotBlank
-    @Size(max = 200)
+    @NotBlank(message = "Title cannot be empty")
+    @Size(max = 200, message = "Title cannot exceed 200 characters")
     private String title;
 
-    @NotBlank
-    @Size(max = 5000)
+    @NotBlank(message = "Content cannot be empty")
+    @Size(max = 5000, message = "Content cannot exceed 5000 characters")
     private String content;
 
-    private String imagePath; // Path to uploaded image
+    private String imagePath;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 

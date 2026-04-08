@@ -25,8 +25,8 @@ public class TravelNoteService {
         return travelNoteRepository.findById(id).orElse(null);
     }
 
-    public TravelNote saveNote(TravelNote note) {
-        return travelNoteRepository.save(note);
+    public void saveNote(TravelNote note) {
+        travelNoteRepository.save(note);
     }
 
     public void deleteNote(Long id) {
